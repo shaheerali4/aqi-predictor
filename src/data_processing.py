@@ -176,7 +176,7 @@ def build_supervised_frame(df: pd.DataFrame, horizons=(1, 2, 3)) -> pd.DataFrame
 
 def merge_air_and_weather(pollution_df: pd.DataFrame, weather_df: pd.DataFrame) -> pd.DataFrame:
     if pollution_df.empty:
-        return weather_df.copy()
+        return pollution_df.copy()
     if weather_df.empty:
         return pollution_df.copy()
     merged = pollution_df.merge(weather_df, on=["date", "city", "country"], how="inner")
