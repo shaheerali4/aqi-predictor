@@ -14,6 +14,10 @@ from .utils import ensure_dir, read_json, setup_logging, write_json
 logger = setup_logging(__name__)
 
 
+def _model_artifact_path(model_name: str, horizon: int) -> Path:
+    return MODELS_DIR / f"{model_name}_h{horizon}.joblib"
+
+
 @dataclass
 class ModelRecord:
     model_name: str
@@ -39,7 +43,7 @@ class LocalModelRegistry:
         feature_columns: list[str],
         metadata: dict[str, Any] | None = None,
     ) -> ModelRecord:
-        artifact_path = MODELS_DIR / f"{model_name}_h{horizon}.joblib"
+        artifact_path = _model_artifact_path(model_name, horizon)
         joblib.dump(model, artifact_path)
         record = ModelRecord(
             model_name=model_name,
@@ -59,8 +63,8 @@ class LocalModelRegistry:
         return records
 
     def load_model(self, model_name: str, horizon: int):
-        artifact_path = MODELS_DIR / f"{model_name}_h{horizon}.joblib"
-        if not artifact_path.exists():
+        artifact_path = _model_artifact_path(model_name, horizon)
+        if not artifact_path.is_file():
             raise FileNotFoundError(
                 f"Model has not been trained yet. Missing artifact: {artifact_path}"
             )
@@ -70,7 +74,9 @@ class LocalModelRegistry:
         candidates = [
             record
             for record in self.list_records()
-            if record and int(record["horizon"]) == horizon
+            if record
+            and int(record["horizon"]) == horizon
+            and _model_artifact_path(record["model_name"], horizon).is_file()
         ]
         if not candidates:
             return None
