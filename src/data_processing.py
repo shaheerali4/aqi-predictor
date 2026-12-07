@@ -110,11 +110,15 @@ def normalize_openmeteo_air_quality(payload: dict, city: str, country: str) -> p
         .mean(numeric_only=True)
         .sort_values("date")
     )
-    if "aqi" not in daily.columns or daily["aqi"].isna().all():
-        daily["aqi"] = [
+    if "aqi" not in daily.columns:
+        daily["aqi"] = np.nan
+    missing_aqi = daily["aqi"].isna()
+    if missing_aqi.any():
+        estimates = [
             calculate_aqi(pm25=row.get("pm25"), pm10=row.get("pm10"))
-            for _, row in daily.iterrows()
+            for _, row in daily.loc[missing_aqi].iterrows()
         ]
+        daily.loc[missing_aqi, "aqi"] = np.asarray(estimates, dtype=float)
     return daily
 
 
