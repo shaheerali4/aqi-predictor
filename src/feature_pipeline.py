@@ -51,7 +51,8 @@ def load_feature_dataset(path: Path | None = None) -> pd.DataFrame:
 def get_latest_feature_row(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
         return df
-    return df.sort_values("date").tail(1).reset_index(drop=True)
+    dated_rows = df.dropna(subset=["date"])
+    return dated_rows.sort_values("date").tail(1).reset_index(drop=True)
 
 
 def get_feature_columns(df: pd.DataFrame) -> list[str]:

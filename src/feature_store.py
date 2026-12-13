@@ -53,7 +53,8 @@ class LocalFeatureStore:
         df = self.read_features(city=city)
         if df.empty:
             return df
-        return df.sort_values("date").tail(rows).reset_index(drop=True)
+        dated_rows = df.dropna(subset=["date"])
+        return dated_rows.sort_values("date").tail(rows).reset_index(drop=True)
 
 
 def get_feature_store() -> LocalFeatureStore:
