@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -8,7 +9,7 @@ from .api_client import OpenMeteoAirQualityClient, OpenMeteoClient, OpenMeteoFor
 from .config import load_config
 from .data_processing import normalize_openmeteo_air_quality, normalize_openmeteo_archive
 from .feature_pipeline import build_feature_dataset, save_feature_dataset
-from .utils import parse_date, setup_logging
+from .utils import setup_logging
 
 
 logger = setup_logging(__name__)
@@ -23,7 +24,11 @@ def refresh_recent_data(
     """Fetch recent history plus today's live values and rebuild features."""
 
     config = load_config(city=city, country=country)
-    today = date.today()
+    today = (
+        date.today()
+        if config.timezone == "auto"
+        else datetime.now(ZoneInfo(config.timezone)).date()
+    )
     archive_start = today - timedelta(days=max(days, 8))
     archive_end = today - timedelta(days=1)
 
