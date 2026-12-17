@@ -64,6 +64,10 @@ try:
     else:
         st.dataframe(summary, use_container_width=True)
 
+    history = load_feature_dataset()
+    if not history.empty:
+        history = history.sort_values("date")
+
     st.subheader("Explainability")
     registry_path = Path("models/registry")
     if registry_path.exists():
@@ -73,22 +77,19 @@ try:
         record = registry.best_record(1)
         if record:
             model = registry.load_model(record["model_name"], 1)
-            background = load_feature_dataset().sort_values("date").tail(30)
             explanation = explain_row(
                 model,
                 latest_row,
                 record["feature_columns"],
-                background=background,
+                background=history.tail(30),
             )
             st.dataframe(explanation.head(10), use_container_width=True)
         else:
             st.info("Train the models first to see SHAP-based explanations.")
 
     st.subheader("Recent Data")
-    history = load_feature_dataset()
     if not history.empty:
-        history = history.sort_values("date").tail(90)
-        st.line_chart(history.set_index("date")["aqi"])
+        st.line_chart(history.tail(90).set_index("date")["aqi"])
     else:
         st.info("No historical data found yet. Run the backfill pipeline first.")
 except Exception as exc:
