@@ -29,11 +29,14 @@ def build_prediction_input(city: str | None = None) -> pd.DataFrame:
 
 
 def forecast_from_latest(latest: pd.DataFrame):
-    registry = LocalModelRegistry()
     feature_columns = [column for column in get_feature_columns(latest) if not column.startswith("target_aqi_")]
     if not feature_columns:
         raise RuntimeError("No usable feature columns are available for prediction.")
-    row = latest.iloc[-1:]
+    row = get_latest_feature_row(latest.dropna(subset=["date"]))
+    if row.empty:
+        raise RuntimeError("No dated observations are available for prediction.")
+
+    registry = LocalModelRegistry()
     forecast_rows = []
     for horizon in (1, 2, 3):
         record = registry.best_record(horizon)
