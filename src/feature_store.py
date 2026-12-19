@@ -6,7 +6,7 @@ from typing import Optional
 import pandas as pd
 
 from .config import FEATURE_STORE_DIR
-from .utils import ensure_dir, setup_logging
+from .utils import ensure_dir, setup_logging, write_csv_atomically
 
 
 logger = setup_logging(__name__)
@@ -29,7 +29,7 @@ class LocalFeatureStore:
             combined = combined.sort_values(["city", "date"]).drop_duplicates(
                 subset=["city", "date"], keep="last"
             )
-        combined.to_csv(self.storage_path, index=False)
+        write_csv_atomically(combined, self.storage_path)
         return self.storage_path
 
     def read_features(

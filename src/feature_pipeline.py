@@ -7,7 +7,7 @@ import pandas as pd
 from .config import PROCESSED_DIR
 from .data_processing import build_supervised_frame, merge_air_and_weather, select_feature_columns
 from .feature_store import get_feature_store
-from .utils import ensure_dir, setup_logging
+from .utils import ensure_dir, setup_logging, write_csv_atomically
 
 
 logger = setup_logging(__name__)
@@ -36,7 +36,7 @@ def save_feature_dataset(
         output = output.sort_values(["city", "date"]).drop_duplicates(
             subset=["city", "date"], keep="last"
         )
-    output.to_csv(path, index=False)
+    write_csv_atomically(output, path)
     get_feature_store().write_features(output if merge_existing else df)
     return path
 
