@@ -75,12 +75,20 @@ def normalize_openmeteo_archive(payload: dict, city: str, country: str) -> pd.Da
         }
     )
     df["date"] = df["timestamp"].dt.date
-    daily = (
-        df.groupby(["date", "city", "country"], as_index=False)[WEATHER_COLUMNS]
-        .mean(numeric_only=True)
-        .sort_values("date")
-    )
-    return daily
+    direction_radians = np.deg2rad(pd.to_numeric(df["wind_direction"], errors="coerce"))
+    df["wind_sine"] = np.sin(direction_radians)
+    df["wind_cosine"] = np.cos(direction_radians)
+
+    weather_columns = [column for column in WEATHER_COLUMNS if column != "wind_direction"]
+    daily = df.groupby(["date", "city", "country"], as_index=False)[
+        [*weather_columns, "wind_sine", "wind_cosine"]
+    ].mean(numeric_only=True)
+    wind_sine = daily.pop("wind_sine")
+    wind_cosine = daily.pop("wind_cosine")
+    average_direction = np.degrees(np.arctan2(wind_sine, wind_cosine)) % 360
+    is_balanced = np.isclose(np.hypot(wind_sine, wind_cosine), 0.0)
+    daily["wind_direction"] = average_direction.replace(360.0, 0.0).mask(is_balanced)
+    return daily.sort_values("date")
 
 
 def normalize_openmeteo_air_quality(payload: dict, city: str, country: str) -> pd.DataFrame:
