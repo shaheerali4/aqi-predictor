@@ -6,7 +6,7 @@ import pandas as pd
 
 from .config import PROCESSED_DIR
 from .data_processing import build_supervised_frame, merge_air_and_weather, select_feature_columns
-from .feature_store import get_feature_store
+from .feature_store import get_feature_store, merge_feature_rows
 from .utils import ensure_dir, setup_logging
 
 
@@ -30,12 +30,7 @@ def save_feature_dataset(
     path = PROCESSED_DIR / filename
     output = df.copy()
     if merge_existing and path.exists():
-        existing = load_feature_dataset(path)
-        output = pd.concat([existing, output], ignore_index=True)
-        output["date"] = pd.to_datetime(output["date"])
-        output = output.sort_values(["city", "date"]).drop_duplicates(
-            subset=["city", "date"], keep="last"
-        )
+        output = merge_feature_rows(load_feature_dataset(path), output)
     output.to_csv(path, index=False)
     get_feature_store().write_features(output if merge_existing else df)
     return path

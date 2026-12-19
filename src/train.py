@@ -123,6 +123,15 @@ def train_all_horizons(city: str | None = None, country: str | None = None):
         raise RuntimeError(
             "Feature dataset is empty. Run python -m src.backfill before training."
         )
+    for column, selection in (("city", city), ("country", country)):
+        if selection is None:
+            continue
+        if column not in df.columns:
+            raise RuntimeError(f"The feature dataset has no {column} column. Run the backfill again.")
+        df = df.loc[df[column].str.casefold() == selection.strip().casefold()]
+    if df.empty:
+        raise RuntimeError("No feature rows match the requested location. Run the backfill for that location.")
+
     registry = LocalModelRegistry()
     summary_rows = []
     for horizon in (1, 2, 3):

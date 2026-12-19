@@ -12,6 +12,16 @@ from .utils import ensure_dir, setup_logging
 logger = setup_logging(__name__)
 
 
+def merge_feature_rows(existing: pd.DataFrame, incoming: pd.DataFrame) -> pd.DataFrame:
+    combined = pd.concat([existing, incoming], ignore_index=True) if not existing.empty else incoming.copy()
+    if "date" not in combined.columns:
+        return combined
+
+    combined["date"] = pd.to_datetime(combined["date"])
+    keys = ["city", "country", "date"] if "country" in combined.columns else ["city", "date"]
+    return combined.drop_duplicates(subset=keys, keep="last").sort_values(keys)
+
+
 class LocalFeatureStore:
     """Simple local fallback feature store using CSV storage."""
 
@@ -22,13 +32,7 @@ class LocalFeatureStore:
     def write_features(self, df: pd.DataFrame) -> Path:
         if df.empty:
             raise ValueError("Cannot write an empty feature frame.")
-        existing = self.read_features()
-        combined = pd.concat([existing, df], ignore_index=True) if not existing.empty else df.copy()
-        if "date" in combined.columns:
-            combined["date"] = pd.to_datetime(combined["date"])
-            combined = combined.sort_values(["city", "date"]).drop_duplicates(
-                subset=["city", "date"], keep="last"
-            )
+        combined = merge_feature_rows(self.read_features(), df)
         combined.to_csv(self.storage_path, index=False)
         return self.storage_path
 
