@@ -77,6 +77,8 @@ def evaluate_model(model, X_train, y_train, X_val, y_val):
 
 
 def train_horizon_model(df: pd.DataFrame, horizon: int):
+    if horizon < 1:
+        raise ValueError("Forecast horizon must be at least one day.")
     target = TARGET_TEMPLATE.format(horizon=horizon)
     if target not in df.columns:
         raise ValueError(f"Missing target column {target}. Run the backfill first.")
@@ -84,9 +86,11 @@ def train_horizon_model(df: pd.DataFrame, horizon: int):
     feature_columns = get_feature_columns(usable)
     feature_columns = [column for column in feature_columns if not column.startswith("target_aqi_")]
     usable = usable.sort_values("date").reset_index(drop=True)
-    X = usable[feature_columns]
-    y = usable[target]
     train_df, val_df, test_df = chronological_split(usable)
+    # A row's target uses an observation `horizon` rows ahead.
+    # Exclude labels that can reach into the following split.
+    train_df = train_df.iloc[:-horizon]
+    val_df = val_df.iloc[:-horizon]
     X_train, y_train = train_df[feature_columns], train_df[target]
     X_val, y_val = val_df[feature_columns], val_df[target]
     X_test, y_test = test_df[feature_columns], test_df[target]
