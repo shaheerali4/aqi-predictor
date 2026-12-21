@@ -58,7 +58,7 @@ def pivot_pollutants(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def normalize_openmeteo_archive(payload: dict, city: str, country: str) -> pd.DataFrame:
-    hourly = payload.get("hourly", {})
+    hourly = payload.get("hourly") or {}
     times = hourly.get("time", [])
     if not times:
         return pd.DataFrame()
@@ -74,6 +74,7 @@ def normalize_openmeteo_archive(payload: dict, city: str, country: str) -> pd.Da
             "country": country,
         }
     )
+    df[WEATHER_COLUMNS] = df[WEATHER_COLUMNS].apply(pd.to_numeric, errors="coerce")
     df["date"] = df["timestamp"].dt.date
     daily = (
         df.groupby(["date", "city", "country"], as_index=False)[WEATHER_COLUMNS]
@@ -84,7 +85,7 @@ def normalize_openmeteo_archive(payload: dict, city: str, country: str) -> pd.Da
 
 
 def normalize_openmeteo_air_quality(payload: dict, city: str, country: str) -> pd.DataFrame:
-    hourly = payload.get("hourly", {})
+    hourly = payload.get("hourly") or {}
     times = hourly.get("time", [])
     if not times:
         return pd.DataFrame()
