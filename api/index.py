@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from math import isfinite
+
 from fastapi import FastAPI, HTTPException, Query
+from pandas import notna
 
 from src.predict import forecast_from_latest, forecast_three_days
 from src.refresh import refresh_recent_data
@@ -26,7 +29,11 @@ def forecast(
             result, latest = forecast_from_latest(features)
         else:
             result, latest = forecast_three_days(city=city)
-        latest_aqi = latest["aqi"].iloc[-1] if "aqi" in latest.columns else None
+        latest_aqi = None
+        if not latest.empty and "aqi" in latest.columns:
+            value = latest["aqi"].iloc[-1]
+            if notna(value) and isfinite(value):
+                latest_aqi = float(value)
         return {
             "city": city,
             "country": country,
