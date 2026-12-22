@@ -43,9 +43,10 @@ def save_feature_dataset(
 
 def load_feature_dataset(path: Path | None = None) -> pd.DataFrame:
     path = Path(path or PROCESSED_DIR / "training_data.csv")
-    if not path.exists():
+    try:
+        return pd.read_csv(path, parse_dates=["date"])
+    except (FileNotFoundError, pd.errors.EmptyDataError):
         return pd.DataFrame()
-    return pd.read_csv(path, parse_dates=["date"])
 
 
 def get_latest_feature_row(df: pd.DataFrame) -> pd.DataFrame:
