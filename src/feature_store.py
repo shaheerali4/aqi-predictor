@@ -38,9 +38,10 @@ class LocalFeatureStore:
         start_date: str | None = None,
         end_date: str | None = None,
     ) -> pd.DataFrame:
-        if not self.storage_path.exists():
+        try:
+            df = pd.read_csv(self.storage_path, parse_dates=["date"])
+        except (FileNotFoundError, pd.errors.EmptyDataError):
             return pd.DataFrame()
-        df = pd.read_csv(self.storage_path, parse_dates=["date"])
         if city:
             df = df[df["city"].str.lower() == city.lower()]
         if start_date:
