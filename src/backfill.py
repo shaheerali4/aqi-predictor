@@ -36,13 +36,15 @@ def fetch_pollution_history(
     end_date: date,
     city: str,
     country: str,
+    *,
+    timezone: str = "auto",
 ) -> pd.DataFrame:
     payload = client.get_archive_hourly(
         latitude=latitude,
         longitude=longitude,
         start_date=start_date,
         end_date=end_date,
-        timezone="auto",
+        timezone=timezone,
     )
     pollution = normalize_openmeteo_air_quality(payload, city=city, country=country)
     if pollution.empty:
@@ -89,6 +91,7 @@ def build_backfill_dataset(city: str | None, country: str | None, start_date: st
         end_date=end,
         city=config.city,
         country=config.country,
+        timezone=config.timezone,
     )
     weather = fetch_weather_history(
         meteo,
