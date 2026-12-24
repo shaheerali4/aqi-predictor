@@ -1,7 +1,8 @@
 import pandas as pd
+import pytest
 
 from src.data_processing import add_lag_features, build_supervised_frame
-from src.utils import aqi_category, calculate_aqi
+from src.utils import aqi_category, calculate_aqi, hazardous_alert
 
 
 def test_calculate_aqi_uses_pm25_and_pm10():
@@ -11,6 +12,17 @@ def test_calculate_aqi_uses_pm25_and_pm10():
 def test_aqi_category():
     assert aqi_category(25) == "Good"
     assert aqi_category(175) == "Unhealthy"
+
+
+@pytest.mark.parametrize("reading", [None, pd.NA, float("nan"), float("inf")])
+def test_missing_or_nonfinite_aqi_has_no_category_or_alert(reading):
+    assert aqi_category(reading) == "Unknown"
+    assert hazardous_alert(reading) is False
+
+
+def test_hazardous_alert_threshold():
+    assert hazardous_alert(300) is False
+    assert hazardous_alert(301) is True
 
 
 def test_build_supervised_frame_creates_targets():
