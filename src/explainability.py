@@ -17,10 +17,6 @@ from .utils import setup_logging
 logger = setup_logging(__name__)
 
 
-def get_underlying_model(model):
-    return getattr(model, "named_steps", {}).get("model", model)
-
-
 def explain_row(
     model,
     row: pd.DataFrame,
@@ -29,13 +25,16 @@ def explain_row(
     output_path: Path | None = None,
 ):
     row = row[feature_names]
-    base_model = get_underlying_model(model)
     if shap is None:
         return pd.DataFrame({"feature": feature_names, "contribution": np.zeros(len(feature_names))})
     try:
         background = background[feature_names] if background is not None and not background.empty else row
-        explainer = shap.Explainer(base_model.predict, background.values)
-        explanation = explainer(row.values)
+
+        def predict(values):
+            return model.predict(pd.DataFrame(values, columns=feature_names))
+
+        explainer = shap.Explainer(predict, background.to_numpy())
+        explanation = explainer(row.to_numpy())
         values = explanation.values[0]
         result = pd.DataFrame({"feature": feature_names, "contribution": values})
         if output_path is not None:
