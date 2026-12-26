@@ -80,6 +80,11 @@ def refresh_recent_data(
         ],
         ignore_index=True,
     )
+    if pollution.empty:
+        raise RuntimeError("Live API refresh returned no air-quality observations.")
+    if weather.empty:
+        raise RuntimeError("Live API refresh returned no weather observations.")
+
     pollution = pollution.drop_duplicates(["date", "city", "country"], keep="last")
     weather = weather.drop_duplicates(["date", "city", "country"], keep="last")
     features = build_feature_dataset(pollution, weather)
