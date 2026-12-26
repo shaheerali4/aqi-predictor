@@ -25,8 +25,8 @@ def run_eda(df: pd.DataFrame | None = None, output_dir: Path | None = None) -> p
     frame = df.copy() if df is not None else load_feature_dataset()
     if frame.empty:
         raise RuntimeError("Feature dataset is empty. Run the backfill pipeline first.")
-    frame = frame.sort_values("date")
     frame["date"] = pd.to_datetime(frame["date"])
+    frame = frame.sort_values("date")
     destination = ensure_dir(output_dir or EDA_DIR)
 
     numeric = frame.select_dtypes(include="number")

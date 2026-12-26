@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src import feature_pipeline
+from src import eda, feature_pipeline
 from src.eda import run_eda
 
 
@@ -35,3 +35,19 @@ def test_run_eda_guides_backfill_when_default_dataset_is_missing(tmp_path, monke
         run_eda(output_dir=output_dir)
 
     assert not output_dir.exists()
+
+
+def test_run_eda_plots_string_dates_chronologically(tmp_path, monkeypatch):
+    frame = pd.DataFrame({"date": ["2024-01-10", "2024-1-2", "2024-01-01"], "aqi": [60, 42, 45]})
+    plotted_dates = []
+    plot = eda.plt.plot
+
+    def capture_plot(dates, readings, **kwargs):
+        plotted_dates.extend(dates)
+        return plot(dates, readings, **kwargs)
+
+    monkeypatch.setattr(eda.plt, "plot", capture_plot)
+
+    run_eda(frame, output_dir=tmp_path)
+
+    assert plotted_dates == list(pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-10"]))
