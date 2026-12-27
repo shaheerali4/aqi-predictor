@@ -65,6 +65,10 @@ try:
         st.dataframe(summary, use_container_width=True)
 
     history = load_feature_dataset()
+    for column, location in (("city", city), ("country", country)):
+        if column in history.columns:
+            names = history[column].astype("string").str.strip().str.casefold()
+            history = history.loc[names.eq(location.strip().casefold()).fillna(False)]
     if not history.empty:
         history = history.sort_values("date")
 
