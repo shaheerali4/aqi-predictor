@@ -35,3 +35,20 @@ def test_explainer_predicts_with_the_fitted_pipeline(monkeypatch):
     np.testing.assert_allclose(predictions, expected)
     assert result["feature"].tolist() == ["pm25", "temperature"]
     assert result["contribution"].tolist() == [-3.0, 1.0]
+
+
+def test_explanation_is_empty_when_shap_is_unavailable(monkeypatch):
+    monkeypatch.setattr(explainability, "shap", None)
+
+    result = explainability.explain_row(None, pd.DataFrame({"aqi": [42]}), ["aqi"])
+
+    assert result.empty
+    assert result.columns.tolist() == ["feature", "contribution"]
+
+
+def test_explanation_is_empty_when_model_features_are_missing(monkeypatch):
+    monkeypatch.setattr(explainability, "shap", SimpleNamespace())
+
+    result = explainability.explain_row(None, pd.DataFrame({"aqi": [42]}), ["pm25"])
+
+    assert result.empty

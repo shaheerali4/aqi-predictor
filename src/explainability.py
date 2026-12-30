@@ -23,11 +23,12 @@ def explain_row(
     feature_names: list[str],
     background: pd.DataFrame | None = None,
     output_path: Path | None = None,
-):
-    row = row[feature_names]
+) -> pd.DataFrame:
+    """Return contributions, or an empty frame when an explanation is unavailable."""
     if shap is None:
-        return pd.DataFrame({"feature": feature_names, "contribution": np.zeros(len(feature_names))})
+        return pd.DataFrame(columns=["feature", "contribution"])
     try:
+        row = row[feature_names]
         background = background[feature_names] if background is not None and not background.empty else row
 
         def predict(values):
@@ -45,6 +46,6 @@ def explain_row(
             plt.savefig(output_path, bbox_inches="tight")
             plt.close()
         return result.sort_values("contribution", key=np.abs, ascending=False)
-    except Exception as exc:  # pragma: no cover - explainability should not break app
+    except Exception as exc:
         logger.warning("SHAP explanation failed: %s", exc)
-        return pd.DataFrame({"feature": feature_names, "contribution": np.zeros(len(feature_names))})
+        return pd.DataFrame(columns=["feature", "contribution"])
