@@ -71,6 +71,17 @@ class AppConfig:
     default_forecast_horizons: tuple[int, ...]
 
 
+def _coordinate(value: str | float, setting: str, limit: int) -> float:
+    message = f"Set {setting} to a number between {-limit} and {limit}."
+    try:
+        coordinate = float(value)
+    except ValueError as error:
+        raise ValueError(message) from error
+    if not -limit <= coordinate <= limit:
+        raise ValueError(message)
+    return coordinate
+
+
 def resolve_city_config(city: str | None = None, country: str | None = None) -> CityConfig:
     selected_city = (city or os.getenv("CITY", "Karachi")).strip()
     preset_name = next(
@@ -89,8 +100,8 @@ def resolve_city_config(city: str | None = None, country: str | None = None) -> 
         return CityConfig(
             city=preset_name,
             country=country or preset["country"],
-            latitude=float(latitude or preset["latitude"]),
-            longitude=float(longitude or preset["longitude"]),
+            latitude=_coordinate(latitude or preset["latitude"], "CITY_LATITUDE", 90),
+            longitude=_coordinate(longitude or preset["longitude"], "CITY_LONGITUDE", 180),
             timezone=timezone or preset["timezone"],
         )
     if latitude is None or longitude is None:
@@ -101,8 +112,8 @@ def resolve_city_config(city: str | None = None, country: str | None = None) -> 
     return CityConfig(
         city=selected_city,
         country=country or os.getenv("COUNTRY", "Pakistan"),
-        latitude=float(latitude),
-        longitude=float(longitude),
+        latitude=_coordinate(latitude, "CITY_LATITUDE", 90),
+        longitude=_coordinate(longitude, "CITY_LONGITUDE", 180),
         timezone=timezone or os.getenv("CITY_TIMEZONE", "UTC"),
     )
 
