@@ -14,14 +14,28 @@ DASHBOARD = Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py"
 
 
 @pytest.mark.parametrize(
-    ("history_case", "expected"),
-    [("missing", []), ("mixed", [42.0]), ("legacy", [42.0, 95.0])],
+    ("history_case", "expected", "summary_case"),
+    [("missing", [], "missing"), ("mixed", [42.0], "present"), ("legacy", [42.0, 95.0], "empty")],
 )
 def test_forecast_dashboard_uses_history_for_the_selected_location(
-    tmp_path, monkeypatch, history_case, expected
+    tmp_path, monkeypatch, history_case, expected, summary_case
 ):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "models" / "registry").mkdir(parents=True)
+    launch_dir = tmp_path / "launch"
+    launch_dir.mkdir()
+    monkeypatch.chdir(launch_dir)
+    registry_dir = tmp_path / "models" / "registry"
+    registry_dir.mkdir(parents=True)
+    processed_dir = tmp_path / "data" / "processed"
+    processed_dir.mkdir(parents=True)
+    monkeypatch.setattr(config, "REGISTRY_DIR", registry_dir)
+    monkeypatch.setattr(config, "PROCESSED_DIR", processed_dir)
+
+    summary = pd.DataFrame({"rmse": [12.5]})
+    summary_path = processed_dir / "model_summary.csv"
+    if summary_case == "present":
+        summary.to_csv(summary_path, index=False)
+    elif summary_case == "empty":
+        summary_path.touch()
 
     streamlit = Mock()
     streamlit.sidebar.text_input.side_effect = lambda _label, value: value
@@ -56,6 +70,11 @@ def test_forecast_dashboard_uses_history_for_the_selected_location(
     runpy.run_path(str(DASHBOARD))
 
     streamlit.error.assert_not_called()
+    if summary_case == "present":
+        tables = [call.args[0] for call in streamlit.dataframe.call_args_list]
+        assert any(table.equals(summary) for table in tables)
+    else:
+        streamlit.info.assert_any_call("Run the training pipeline to populate model metrics.")
     load_history.assert_called_once_with()
     explain.assert_called_once()
     background = explain.call_args.kwargs["background"]

@@ -12,7 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.config import load_config
+from src.config import PROCESSED_DIR, REGISTRY_DIR, load_config
 from src.explainability import explain_row
 from src.feature_pipeline import load_feature_dataset
 from src.predict import forecast_three_days
@@ -24,10 +24,10 @@ st.set_page_config(page_title="10Pearls AQI Predictor", layout="wide")
 
 
 def load_model_summary():
-    path = Path("data/processed/model_summary.csv")
-    if path.exists():
-        return pd.read_csv(path)
-    return pd.DataFrame()
+    try:
+        return pd.read_csv(PROCESSED_DIR / "model_summary.csv")
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        return pd.DataFrame()
 
 
 st.title("10Pearls AQI Predictor")
@@ -73,8 +73,7 @@ try:
         history = history.sort_values("date")
 
     st.subheader("Explainability")
-    registry_path = Path("models/registry")
-    if registry_path.exists():
+    if REGISTRY_DIR.exists():
         from src.model_registry import LocalModelRegistry
 
         registry = LocalModelRegistry()
