@@ -87,7 +87,7 @@ AQI_BREAKPOINTS = {
 
 
 def _sub_index(value: float | None, pollutant: str) -> float | None:
-    if value is None or not np.isfinite(value):
+    if pd.isna(value) or not np.isfinite(value):
         return None
     for c_low, c_high, i_low, i_high in AQI_BREAKPOINTS[pollutant]:
         if c_low <= value <= c_high:
@@ -113,7 +113,7 @@ def calculate_aqi(pm25: float | None = None, pm10: float | None = None) -> float
 
 
 def aqi_category(aqi: float | None) -> str:
-    if aqi is None or not np.isfinite(aqi):
+    if pd.isna(aqi) or not np.isfinite(aqi):
         return "Unknown"
     if aqi <= 50:
         return "Good"
@@ -129,7 +129,7 @@ def aqi_category(aqi: float | None) -> str:
 
 
 def hazardous_alert(aqi: float | None) -> bool:
-    return bool(aqi is not None and np.isfinite(aqi) and aqi >= 301)
+    return bool(pd.notna(aqi) and np.isfinite(aqi) and aqi >= 301)
 
 
 def chronological_split(df, train_frac=0.7, val_frac=0.15):
