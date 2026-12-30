@@ -12,7 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.config import load_config
+from src.config import PROCESSED_DIR, REGISTRY_DIR, load_config
 from src.explainability import explain_row
 from src.feature_pipeline import load_feature_dataset
 from src.predict import forecast_three_days
@@ -24,10 +24,10 @@ st.set_page_config(page_title="10Pearls AQI Predictor", layout="wide")
 
 
 def load_model_summary():
-    path = Path("data/processed/model_summary.csv")
-    if path.exists():
-        return pd.read_csv(path)
-    return pd.DataFrame()
+    try:
+        return pd.read_csv(PROCESSED_DIR / "model_summary.csv")
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        return pd.DataFrame()
 
 
 st.title("10Pearls AQI Predictor")
@@ -64,31 +64,35 @@ try:
     else:
         st.dataframe(summary, use_container_width=True)
 
+    history = load_feature_dataset()
+    for column, location in (("city", city), ("country", country)):
+        if column in history.columns:
+            names = history[column].astype("string").str.strip().str.casefold()
+            history = history.loc[names.eq(location.strip().casefold()).fillna(False)]
+    if not history.empty:
+        history = history.sort_values("date")
+
     st.subheader("Explainability")
-    registry_path = Path("models/registry")
-    if registry_path.exists():
+    if REGISTRY_DIR.exists():
         from src.model_registry import LocalModelRegistry
 
         registry = LocalModelRegistry()
         record = registry.best_record(1)
         if record:
             model = registry.load_model(record["model_name"], 1)
-            background = load_feature_dataset().sort_values("date").tail(30)
             explanation = explain_row(
                 model,
                 latest_row,
                 record["feature_columns"],
-                background=background,
+                background=history.tail(30),
             )
             st.dataframe(explanation.head(10), use_container_width=True)
         else:
             st.info("Train the models first to see SHAP-based explanations.")
 
     st.subheader("Recent Data")
-    history = load_feature_dataset()
     if not history.empty:
-        history = history.sort_values("date").tail(90)
-        st.line_chart(history.set_index("date")["aqi"])
+        st.line_chart(history.tail(90).set_index("date")["aqi"])
     else:
         st.info("No historical data found yet. Run the backfill pipeline first.")
 except Exception as exc:
