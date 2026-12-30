@@ -80,7 +80,10 @@ try:
                 record["feature_columns"],
                 background=background,
             )
-            st.dataframe(explanation.head(10), use_container_width=True)
+            if explanation.empty:
+                st.info("Feature explanations are unavailable for this forecast.")
+            else:
+                st.dataframe(explanation.head(10), use_container_width=True)
         else:
             st.info("Train the models first to see SHAP-based explanations.")
 
