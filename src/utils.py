@@ -4,6 +4,7 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -87,9 +88,15 @@ AQI_BREAKPOINTS = {
 
 
 def _sub_index(value: float | None, pollutant: str) -> float | None:
-    if value is None or not np.isfinite(value):
+    if value is None or not np.isfinite(value) or value < 0:
         return None
-    for c_low, c_high, i_low, i_high in AQI_BREAKPOINTS[pollutant]:
+    breakpoints = AQI_BREAKPOINTS[pollutant]
+    if value >= breakpoints[-1][1]:
+        return float(breakpoints[-1][3])
+    # Concentrations are truncated before matching the breakpoint intervals.
+    scale = 10 if pollutant == "pm25" else 1
+    value = int(Decimal(str(value)) * scale) / scale
+    for c_low, c_high, i_low, i_high in breakpoints:
         if c_low <= value <= c_high:
             return (i_high - i_low) / (c_high - c_low) * (value - c_low) + i_low
     return 500.0 if value > AQI_BREAKPOINTS[pollutant][-1][1] else None
