@@ -87,7 +87,7 @@ AQI_BREAKPOINTS = {
 
 
 def _sub_index(value: float | None, pollutant: str) -> float | None:
-    if value is None or not np.isfinite(value):
+    if pd.isna(value) or not np.isfinite(value):
         return None
     for c_low, c_high, i_low, i_high in AQI_BREAKPOINTS[pollutant]:
         if c_low <= value <= c_high:

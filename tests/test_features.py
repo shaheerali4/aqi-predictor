@@ -45,3 +45,8 @@ def test_build_supervised_frame_creates_targets():
     assert "target_aqi_tplus1" in out.columns
     assert "aqi_lag_1" in out.columns
 
+
+def test_calculate_aqi_handles_nullable_particulate_measurements():
+    assert calculate_aqi(pm25=pd.NA, pm10=54) == 50.0
+    assert calculate_aqi(pm25=12.0, pm10=pd.NA) == 50.0
+    assert calculate_aqi(pm25=pd.NA, pm10=pd.NA) is None
