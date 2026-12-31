@@ -168,8 +168,17 @@ def build_supervised_frame(df: pd.DataFrame, horizons=(1, 2, 3)) -> pd.DataFrame
     out = add_lag_features(out)
     out = add_rolling_features(out)
     out = out.sort_values("date").reset_index(drop=True)
+    identity = [column for column in ("city", "country") if column in out.columns]
+    keys = out[["date", *identity]].copy()
+    keys["date"] = keys["date"].dt.normalize()
+    index = pd.MultiIndex.from_frame(keys)
+    if not index.is_unique:
+        raise ValueError("Duplicate dates for a location in the AQI dataset.")
+    lookup = pd.Series(out["aqi"].to_numpy(), index=index)
     for horizon in horizons:
-        out[f"target_aqi_tplus{horizon}"] = out["aqi"].shift(-horizon)
+        future = keys.copy()
+        future["date"] = future["date"] + pd.DateOffset(days=horizon)
+        out[f"target_aqi_tplus{horizon}"] = lookup.reindex(pd.MultiIndex.from_frame(future)).to_numpy()
     out = out.dropna(subset=["aqi"])
     return out
 
