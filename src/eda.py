@@ -60,7 +60,15 @@ def run_eda(df: pd.DataFrame | None = None, output_dir: Path | None = None) -> p
     numeric.corr(numeric_only=True).to_csv(destination / "correlation.csv")
 
     plt.figure(figsize=(10, 4))
-    plt.plot(frame["date"], frame["aqi"], color="#d1495b", linewidth=2)
+    identity = [column for column in ("city", "country") if column in frame.columns]
+    if identity:
+        group_key = identity[0] if len(identity) == 1 else identity
+        for key, group in frame.groupby(group_key, dropna=False, sort=True):
+            parts = key if isinstance(key, tuple) else (key,)
+            plt.plot(group["date"], group["aqi"], linewidth=2, label=" / ".join(map(str, parts)))
+        plt.legend()
+    else:
+        plt.plot(frame["date"], frame["aqi"], color="#d1495b", linewidth=2)
     plt.title("Daily AQI Trend")
     plt.xlabel("Date")
     plt.ylabel("AQI")
