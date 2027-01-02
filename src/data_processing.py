@@ -140,6 +140,21 @@ def add_time_features(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _daily_lag(df: pd.DataFrame, column: str, days: int) -> pd.Series:
+    """Look up a value on an earlier calendar day at the same location."""
+    if days < 1:
+        raise ValueError("Lag days must be at least one.")
+    identity = [name for name in ("city", "country") if name in df.columns]
+    keys = df[["date", *identity]].copy()
+    keys["date"] = pd.to_datetime(keys["date"]).dt.normalize()
+    index = pd.MultiIndex.from_frame(keys)
+    if not index.is_unique:
+        raise ValueError("Duplicate dates for a location in the AQI dataset.")
+    values = pd.Series(df[column].to_numpy(), index=index)
+    keys["date"] = keys["date"] - pd.DateOffset(days=days)
+    return pd.Series(values.reindex(pd.MultiIndex.from_frame(keys)).to_numpy(), index=df.index)
+
+
 def add_lag_features(df: pd.DataFrame, columns: Iterable[str] | None = None, lags=(1, 2, 3)) -> pd.DataFrame:
     columns = list(columns or ["aqi", "pm25", "pm10", "temperature", "humidity", "pressure", "wind_speed"])
     out = df.sort_values("date").copy()
@@ -147,7 +162,7 @@ def add_lag_features(df: pd.DataFrame, columns: Iterable[str] | None = None, lag
         if column not in out.columns:
             continue
         for lag in lags:
-            out[f"{column}_lag_{lag}"] = out[column].shift(lag)
+            out[f"{column}_lag_{lag}"] = _daily_lag(out, column, lag)
     return out
 
 
@@ -155,11 +170,15 @@ def add_rolling_features(df: pd.DataFrame) -> pd.DataFrame:
     out = df.sort_values("date").copy()
     for column in ["aqi", "pm25"]:
         if column in out.columns:
-            out[f"{column}_roll_3"] = out[column].shift(1).rolling(3).mean()
-            out[f"{column}_roll_7"] = out[column].shift(1).rolling(7).mean()
+            for window in (3, 7):
+                previous_days = pd.concat(
+                    [_daily_lag(out, column, day) for day in range(1, window + 1)], axis=1
+                )
+                out[f"{column}_roll_{window}"] = previous_days.mean(axis=1, skipna=False)
     if "aqi" in out.columns:
-        out["aqi_change"] = out["aqi"] - out["aqi"].shift(1)
-        out["aqi_change_rate"] = out["aqi_change"] / out["aqi"].shift(1).replace(0, np.nan)
+        previous = _daily_lag(out, "aqi", 1)
+        out["aqi_change"] = out["aqi"] - previous
+        out["aqi_change_rate"] = out["aqi_change"] / previous.replace(0, np.nan)
     return out
 
 
