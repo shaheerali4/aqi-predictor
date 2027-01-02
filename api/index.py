@@ -17,7 +17,7 @@ def health():
 @app.get("/forecast")
 def forecast(
     city: str = Query(default="Karachi"),
-    country: str = Query(default="Pakistan"),
+    country: str | None = Query(default=None),
     live: bool = Query(default=False),
 ):
     try:
@@ -25,11 +25,11 @@ def forecast(
             features = refresh_recent_data(city=city, country=country, persist=False)
             result, latest = forecast_from_latest(features)
         else:
-            result, latest = forecast_three_days(city=city)
+            result, latest = forecast_three_days(city=city, country=country)
         latest_aqi = latest["aqi"].iloc[-1] if "aqi" in latest.columns else None
         return {
-            "city": city,
-            "country": country,
+            "city": latest["city"].iloc[-1] if "city" in latest else city,
+            "country": latest["country"].iloc[-1] if "country" in latest else country,
             "latest_observed_aqi": latest_aqi,
             "forecast": result.to_dict(orient="records"),
         }
