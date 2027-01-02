@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from math import isfinite
 
 import pandas as pd
 
@@ -29,11 +30,15 @@ def build_prediction_input(city: str | None = None) -> pd.DataFrame:
 
 
 def forecast_from_latest(latest: pd.DataFrame):
+    if latest.empty:
+        raise RuntimeError("No feature row is available for prediction.")
+    row = latest.iloc[-1:]
+    if "date" not in row or pd.isna(pd.to_datetime(row["date"].iloc[0], errors="coerce")):
+        raise RuntimeError("The latest feature row has no valid forecast date.")
     registry = LocalModelRegistry()
     feature_columns = [column for column in get_feature_columns(latest) if not column.startswith("target_aqi_")]
     if not feature_columns:
         raise RuntimeError("No usable feature columns are available for prediction.")
-    row = latest.iloc[-1:]
     forecast_rows = []
     for horizon in (1, 2, 3):
         record = registry.best_record(horizon)
@@ -41,8 +46,13 @@ def forecast_from_latest(latest: pd.DataFrame):
             raise FileNotFoundError(
                 "Model has not been trained yet. Run the training pipeline first."
             )
+        missing = [column for column in record["feature_columns"] if column not in row.columns]
+        if missing:
+            raise RuntimeError(f"Forecast model for day {horizon} requires missing features: {', '.join(missing)}")
         model = registry.load_model(record["model_name"], horizon)
         prediction = float(model.predict(row[record["feature_columns"]])[0])
+        if not isfinite(prediction):
+            raise RuntimeError(f"Forecast model for day {horizon} returned a non-finite AQI.")
         forecast_date = pd.to_datetime(row["date"].iloc[0]) + timedelta(days=horizon)
         forecast_rows.append(
             {
