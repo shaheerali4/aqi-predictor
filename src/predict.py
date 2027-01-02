@@ -14,17 +14,25 @@ from .utils import aqi_category, hazardous_alert, setup_logging
 logger = setup_logging(__name__)
 
 
-def build_prediction_input(city: str | None = None) -> pd.DataFrame:
-    config = load_config(city=city)
+def _location_rows(frame: pd.DataFrame, city: str, country: str) -> pd.DataFrame:
+    if frame.empty or not {"city", "country"}.issubset(frame.columns):
+        return frame.iloc[0:0]
+    matches = (
+        frame["city"].astype("string").str.casefold().eq(city.casefold())
+        & frame["country"].astype("string").str.casefold().eq(country.casefold())
+    )
+    return frame.loc[matches.fillna(False)]
+
+
+def build_prediction_input(city: str | None = None, country: str | None = None) -> pd.DataFrame:
+    config = load_config(city=city, country=country)
     store = get_feature_store()
-    latest = store.latest_features(config.city)
+    history = _location_rows(store.read_features(city=config.city), config.city, config.country)
+    if history.empty:
+        history = _location_rows(load_feature_dataset(), config.city, config.country)
+    latest = get_latest_feature_row(history)
     if latest.empty:
-        history = load_feature_dataset()
-        if not history.empty and "city" in history.columns:
-            history = history[history["city"].str.lower() == config.city.lower()]
-        latest = get_latest_feature_row(history)
-    if latest.empty:
-        raise RuntimeError("Model has not been trained yet or no feature data is available.")
+        raise RuntimeError("Model has not been trained yet or no feature data is available for this location.")
     return latest
 
 
@@ -56,9 +64,9 @@ def forecast_from_latest(latest: pd.DataFrame):
     return pd.DataFrame(forecast_rows), row
 
 
-def forecast_three_days(city: str | None = None):
-    config = load_config(city=city)
-    latest = build_prediction_input(city=config.city)
+def forecast_three_days(city: str | None = None, country: str | None = None):
+    config = load_config(city=city, country=country)
+    latest = build_prediction_input(city=config.city, country=config.country)
     return forecast_from_latest(latest)
 
 
