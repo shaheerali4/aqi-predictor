@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from pathlib import Path
+import os
+import tempfile
 from typing import Any
 
 import joblib
@@ -12,6 +14,17 @@ from .utils import ensure_dir, read_json, setup_logging, write_json
 
 
 logger = setup_logging(__name__)
+
+
+def _dump_model_atomic(model, path: Path) -> None:
+    # Close the temporary file before joblib opens it, including on Windows.
+    fd, temporary = tempfile.mkstemp(dir=path.parent, suffix=".joblib")
+    os.close(fd)
+    try:
+        joblib.dump(model, temporary)
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 @dataclass
@@ -40,7 +53,7 @@ class LocalModelRegistry:
         metadata: dict[str, Any] | None = None,
     ) -> ModelRecord:
         artifact_path = MODELS_DIR / f"{model_name}_h{horizon}.joblib"
-        joblib.dump(model, artifact_path)
+        _dump_model_atomic(model, artifact_path)
         record = ModelRecord(
             model_name=model_name,
             horizon=horizon,
